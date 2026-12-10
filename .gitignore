@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.db
+.env
+uploads/
+backups/
+logs/
+tunnel-url.txt
+tools/cloudflared.exe

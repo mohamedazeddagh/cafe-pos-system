@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Café POS — Serveur</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="manifest" href="/static/manifest-serveur.webmanifest">
+<meta name="theme-color" content="#0F3D2E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Café Serveur">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+<style>
+  main{max-width:540px;margin:0 auto}
+  .bottom-nav{
+    position:fixed;bottom:calc(.7rem + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    width:calc(100% - 1.4rem);max-width:520px;border:1px solid var(--border);border-radius:20px;
+    background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--text);
+    -webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
+    display:flex;z-index:20;padding:.35rem .5rem;
+    box-shadow:0 14px 36px -10px rgba(0,0,0,.22);
+    transition:background .25s ease,color .25s ease,border-color .25s ease;
+  }
+  .bottom-nav button{flex:1;border:0;background:transparent;color:var(--muted);
+    font-weight:700;font-size:.86rem;padding:.45rem .4rem .4rem;position:relative;border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;gap:.08rem;
+    transition:transform .18s ease,color .18s ease,background .18s ease}
+  .bottom-nav[hidden]{display:none !important}
+  @keyframes bottom-nav-in{
+    from{opacity:0;transform:translate(-50%,110%)}
+    to{opacity:1;transform:translate(-50%,0)}
+  }
+  .bottom-nav.enter{animation:bottom-nav-in .38s cubic-bezier(.22,1,.36,1) both}
+  .bottom-nav button .nav-icon{display:inline-flex;align-items:center;justify-content:center;
+    width:34px;height:26px;border-radius:999px;line-height:1;
+    transition:transform .2s ease,background .2s ease,color .2s ease}
+  .bottom-nav button .nav-icon svg{width:21px;height:21px;display:block}
+  .bottom-nav button:hover{color:var(--text);background:var(--surface2);transform:translateY(-2px)}
+  .bottom-nav button:hover .nav-icon{transform:scale(1.12) translateY(-1px)}
+  .bottom-nav button:active{transform:scale(.96)}
+  .bottom-nav button.active{color:var(--accent2);
+    background:color-mix(in srgb,var(--accent2) 9%,transparent)}
+  .bottom-nav button.active .nav-icon{background:color-mix(in srgb,var(--accent2) 16%,transparent)}
+  .bottom-nav button:focus-visible{outline:none;
+    box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent2) 55%,transparent)}
+  .bottom-nav button.active::after{content:"";position:absolute;bottom:.18rem;left:50%;
+    width:22px;height:3px;border-radius:999px;background:var(--accent2);transform:translateX(-50%)}
+  .bottom-nav .pill{position:absolute;top:.22rem;right:calc(50% - 28px);
+    background:var(--low);color:#fff;border-radius:999px;font-size:.7rem;
+    padding:.05rem .45rem;font-weight:800}
+  main{padding-bottom:1.2rem;transition:padding-bottom .25s ease}
+  body.logged-in main{padding-bottom:6.4rem}
+</style>
+</head>
+<body>
+<header class="top serveur-top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.75"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path class="steam" d="M8.2 3.2c0 1.1-1 1.5-1 2.6"/>
+        <path class="steam" d="M12.2 3.2c0 1.1-1 1.5-1 2.6"/>
+        <path class="cup" d="M4.5 10h12v4.3a4.7 4.7 0 0 1-4.7 4.7h-2.6a4.7 4.7 0 0 1-4.7-4.7Z"/>
+        <path class="cup" d="M16.5 11.4h1.1a2.9 2.9 0 0 1 0 5.8h-1.3"/>
+        <path class="cup" d="M4 21h13"/>
+      </svg>
+    </span>
+    <span class="brand-name">Café</span>
+    <span class="brand-pos">POS</span>
+    <span class="brand-divider" aria-hidden="true"></span>
+    <span class="brand-role">Serveur</span>
+  </div>
+  <span class="header-actions">
+    <button type="button" class="install-btn" id="install-btn" hidden
+            title="Installer l'application sur cet appareil">Installer l'app</button>
+    <span class="badge neutral" id="ws-state">hors ligne</span>
+    <button type="button" class="theme-toggle" id="theme-btn"
+            aria-label="Sombre" title="Sombre">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+      </svg>
+    </button>
+  </span>
+</header>
+
+<main>
+  <!-- LOGIN -->
+  <section class="view active" id="view-login">
+    <div class="login-wrap">
+      <div class="card login-card">
+        <div class="login-icon" aria-hidden="true">☕</div>
+        <h2>Connexion serveur</h2>
+        <p class="login-sub">Sélectionnez votre profil, puis entrez votre code pour démarrer votre service.</p>
+
+        <label id="waiter-cards-label">Serveur</label>
+        <div class="waiter-cards" id="waiter-cards" role="radiogroup"
+             aria-labelledby="waiter-cards-label"></div>
+
+        <label for="login-password">Mot de passe</label>
+        <div class="password-wrap">
+          <span class="lock-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5"/>
+              <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>
+              <circle cx="12" cy="15.2" r="1.15" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <input type="password" id="login-password" autocomplete="current-password"
+                 placeholder="••••••">
+          <button type="button" class="password-toggle" id="password-toggle"
+                  aria-label="Afficher le mot de passe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <button class="btn primary login-btn" id="login-btn">
+          Entrer <span class="arrow" aria-hidden="true">→</span></button>
+        <p class="login-hint">1ʳᵉ connexion : le code saisi devient le vôtre.
+          Le caissier doit d'abord démarrer votre service.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLES -->
+  <section class="view" id="view-tables">
+    <div class="tables-head">
+      <div class="tables-head-text">
+        <div class="tables-title-row">
+          <h2 id="tables-title">Mes tables</h2>
+          <span class="zone-pill" id="zone-pill" hidden></span>
+        </div>
+        <p class="tables-summary" id="tables-summary"></p>
+      </div>
+      <button class="refresh-btn" id="refresh-tables" type="button"
+              aria-label="Actualiser les tables" title="Actualiser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+    </div>
+    <div class="table-filters" id="table-filters" role="group"
+         aria-label="Filtrer les tables">
+      <button type="button" data-filter="all" class="active">Toutes</button>
+      <button type="button" data-filter="free">Libres</button>
+      <button type="button" data-filter="occupied">Occupées</button>
+    </div>
+    <div id="my-tables" class="my-tables"></div>
+  </section>
+
+  <!-- MENU / COMMANDE -->
+  <section class="view order-view" id="view-menu">
+    <div class="order-subhead">
+      <button type="button" class="order-back" id="back-tables"
+              aria-label="Retour aux tables" title="Tables">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>
+        </svg>
+      </button>
+      <div class="order-title-wrap">
+        <h2 id="menu-title">Table</h2>
+        <span class="order-zone" id="menu-zone" hidden></span>
+      </div>
+      <span class="order-subhead-spacer" aria-hidden="true"></span>
+    </div>
+    <div id="open-order"></div>
+    <div class="order-tools">
+      <div class="order-filters" id="menu-filters" role="group"
+           aria-label="Filtrer le menu par poste">
+        <button type="button" data-menu-filter="all" class="active">Tout</button>
+        <button type="button" data-menu-filter="bar">Barman</button>
+        <button type="button" data-menu-filter="cuisine">Cuisinier</button>
+      </div>
+      <label class="order-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="search" id="menu-search" placeholder="Rechercher un produit..."
+               aria-label="Rechercher un produit" autocomplete="off">
+      </label>
+    </div>
+    <div id="menu-groups"></div>
+    <div id="cart-detail"></div>
+  </section>
+
+  <!-- PRÊTS À SERVIR -->
+  <section class="view" id="view-ready">
+    <div class="ready-head">
+      <div class="ready-title-row">
+        <h2>Prêts à servir</h2>
+        <span class="ready-count" id="ready-count" hidden></span>
+      </div>
+      <button class="ready-refresh" id="refresh-ready" type="button"
+              aria-label="Actualiser les commandes prêtes" title="Actualiser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+    </div>
+    <div class="ready-filters" id="ready-filters" role="group"
+         aria-label="Filtrer par poste">
+      <button type="button" data-ready-filter="all" class="active">Tout</button>
+      <button type="button" data-ready-filter="bar">Bar</button>
+      <button type="button" data-ready-filter="cuisine">Cuisine</button>
+    </div>
+    <div id="ready-list" class="ready-list"></div>
+  </section>
+
+  <!-- PROFIL -->
+  <section class="view" id="view-profil">
+    <div class="profil-hero">
+      <div class="profil-identity">
+        <span class="profil-avatar-wrap">
+          <span class="profil-avatar" id="profil-avatar">?</span>
+          <span class="profil-status-ring" aria-hidden="true"></span>
+        </span>
+        <div class="profil-who">
+          <div class="profil-name-row">
+            <strong id="profil-name">—</strong>
+            <span class="profil-service-pill" id="profil-service-pill">
+              <span class="dot" aria-hidden="true"></span>En service</span>
+          </div>
+          <span class="profil-zone-badge" id="profil-zone"></span>
+        </div>
+      </div>
+      <div class="profil-stats" aria-label="Résumé du service">
+        <div class="profil-stat">
+          <span class="profil-stat-value" id="stat-shift-elapsed">—</span>
+          <span class="profil-stat-label">Temps de service</span>
+        </div>
+        <div class="profil-stat">
+          <span class="profil-stat-value" id="stat-orders">—</span>
+          <span class="profil-stat-label">Commandes prises</span>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="profil-section-title">Préférences</h3>
+    <div class="profil-prefs">
+      <button type="button" class="profil-pref" id="pref-theme">
+        <span class="profil-pref-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/>
+          </svg>
+        </span>
+        <span class="profil-pref-text">Mode d'affichage</span>
+        <span class="profil-pref-value" id="pref-theme-value">Clair</span>
+        <span class="profil-pref-chevron" aria-hidden="true">›</span>
+      </button>
+    </div>
+
+    <button type="button" class="profil-logout" id="logout-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/>
+        <path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
+      </svg>
+      Se déconnecter</button>
+  </section>
+</main>
+
+<div class="cartbar" id="cartbar" hidden>
+  <button type="button" class="order-send" id="send-order"></button>
+</div>
+
+<nav class="bottom-nav" id="bottom-nav" hidden aria-label="Navigation serveur">
+  <button type="button" data-view="tables" class="active" aria-current="page">
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="3.5" width="7" height="7" rx="2"/>
+        <rect x="13.5" y="3.5" width="7" height="7" rx="2"/>
+        <rect x="3.5" y="13.5" width="7" height="7" rx="2"/>
+        <rect x="13.5" y="13.5" width="7" height="7" rx="2"/>
+      </svg>
+    </span>Tables
+  </button>
+  <button type="button" data-view="ready">
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/>
+        <path d="M10 20a2.2 2.2 0 0 0 4 0"/>
+        <path d="m9.2 12.2 2 2 3.6-3.8"/>
+      </svg>
+    </span>Prêts<span class="pill" id="ready-pill" hidden>0</span>
+  </button>
+  <button type="button" data-view="profil">
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="3.6"/>
+        <path d="M5 20c.8-3.4 3.5-5.2 7-5.2s6.2 1.8 7 5.2"/>
+      </svg>
+    </span>Profil
+  </button>
+</nav>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal-box"></div></div>
+<div id="toast"></div>
+<script src="/static/common.js"></script>
+<script src="/static/pwa.js"></script>
+<script src="/static/serveur.js"></script>
+</body>
+</html>
